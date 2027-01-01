@@ -29,4 +29,4 @@ double time = body.sweep(wall, new Vec3(4, 0, 0));
 | `PropRestState` | 持续比较位置、姿态、锚点和支撑。缓存前检查区块与动态形状，支撑改变时唤醒 |
 | `StringContacts`、`PropContacts` | 绳段邻接过滤、截面分离、支撑比例和接触速度 |
 
-库不接管世界 tick、刚体求解批次、绳索拓扑、实体注册、玩家移动校验或网络同步。宿主不要重复施加位移或爆炸冲量。回归用例见 [LibraryChecks](../src/test/java/io/github/wangxiaojin/jinlib/lighting/LibraryChecks.java)。
+1.1.0 支持可选的 [World 固定物理步与求解器](world.md)。世界 tick、绳索拓扑、实体注册、玩家移动校验和网络同步仍由宿主负责。宿主不要重复施加位移或爆炸冲量。回归用例见 [LibraryChecks](../src/test/java/io/github/wangxiaojin/jinlib/lighting/LibraryChecks.java)。

@@ -1,6 +1,8 @@
 package io.github.wangxiaojin.jinlib.lighting;
 
 import demo.Crate;
+import io.github.wangxiaojin.jinlib.client.ClientChecks;
+import io.github.wangxiaojin.jinlib.physics.WorldChecks;
 import io.github.wangxiaojin.jinlib.physics.OrientedBox;
 import io.github.wangxiaojin.jinlib.physics.ContactManifold;
 import net.minecraft.world.phys.AABB;
@@ -13,6 +15,8 @@ public class LibraryChecks {
 		if (DepthPass.class.getResource("depth.frag") == null) throw new AssertionError("Missing shader");
 		checkLight();
 		checkPhysics();
+		WorldChecks.run();
+		ClientChecks.run();
 		System.out.println("Verified point/beam/spot, lifetime, overlap, budget, sweep, inertia, compound shape and contacts");
 	}
 

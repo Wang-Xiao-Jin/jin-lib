@@ -46,3 +46,9 @@ pass.render(scene, target, event.getCamera().getPosition(), seconds, point -> 1.
 固定视角和灰色台阶，对照无光、暖光、到期、冷光四帧，同时读取同一方块的 BLOCK 亮度。应观察到表面颜色改变、到期还原和方块光不变。再测试重叠、暂停、换世界与窗口尺寸改变。若完全无光，先查预算、时间单位、场景矩阵、深度约定，再查 JAR 中的 depth.frag。若光随视角漂移，检查是否重复减去了相机位置。
 
 屏幕深度只描述摄像机能看见的表面。这种方法没有从每个灯位重绘阴影图，无法保证墙后投影或屏幕外遮挡。半透明物体、手部、HUD、外部光影包和非 OpenGL 后端需要分别验证。停用时跳过合成，不回退到动态方块光。
+
+## 1.1.0 日照、像素网格和外部写入
+
+- 每个世界创建一个 `Daylight`，提供列顶高度回调。未知列返回 OptionalInt.empty()，不要强制加载区块。每帧把 `sky.update(seconds, dayTicks, overworld)` 的结果传给 DepthPass.render 的 exposure。缓存周期 0.25 秒，换世界调用 reset。正午露天增益为 0.4，遮蔽和夜间为 1。已有宿主曝光时只能选一种。
+- `lights.pixelGrid(new PixelGrid(16, false, true, false))` 表示每格 16 像素、世界对齐、硬边。分辨率为 2 到 128 的二次幂。第二项为 true 时按每盏灯的跨度分配像素，第三项为 false 时随灯移动，最后一项控制平滑。传 null 关闭。点光、光束和射灯分别使用直径、长度和锥底直径。体积散射与网格相位共享参数，开启网格会量化散射值。
+- `submitFrame` 供自定义着色器适配器使用，单帧最多 16 项，每项连续三个 vec4。写入器须按 count 读取，空帧必须清除旧槽。参考 [HandLamp](../examples/java/demo/HandLamp.java) 和内置 depth.frag。默认 OpenGL 路径仍由 DepthPass 绘制。同一帧只合成一次。网易 ShaderSDK 和 RenderDragon 的槽位映射仍由对应平台实现。

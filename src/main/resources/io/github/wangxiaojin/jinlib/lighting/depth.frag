@@ -151,6 +151,29 @@ vec3 beamContribution(vec4 source, vec4 direction, vec4 params,
 }
 
 
+vec3 cellCenter(vec3 offset, float density, bool smoothEdges) {
+    vec3 scaled = offset * density;
+    if (!smoothEdges) return (floor(scaled + 0.0001) + 0.5) / density;
+    vec3 nearest = floor(scaled + 0.5);
+    vec3 edge = smoothstep(vec3(-0.18), vec3(0.18), scaled - nearest);
+    return (nearest + edge - 0.5) / density;
+}
+
+void sampleGrid(inout vec3 origin, inout float volume, inout vec3 point,
+                float span, vec3 normal) {
+    float flags = floor(volume / 262144.0);
+    float pixels = exp2(floor(flags / 8.0));
+    float density = mod(flags, 8.0) >= 4.0 ? pixels / max(span, 0.00001) : pixels;
+    bool smoothEdges = mod(flags, 2.0) > 0.5;
+    vec3 phase = mod(floor(volume / vec3(256.0, 16.0, 1.0)), 16.0);
+    vec3 anchor = origin;
+    origin += phase / (16.0 * density);
+    volume = mod(floor(volume / 4096.0), 64.0) / 31.5;
+    volume *= volume;
+    vec3 snapped = anchor + cellCenter(point - anchor, density, smoothEdges);
+    point = snapped - normal * dot(snapped - point, normal);
+}
+
 void main() {
     vec4 color = texture(sceneColor, uv);
     float depth = texture(sceneDepth, uv).r;
@@ -168,11 +191,16 @@ void main() {
     for (int i = 0; i < lightCount; i++) {
         vec4 source = data[3*i];
         vec4 params = data[3*i+2];
+        vec3 samplePoint = point;
+        if (params.z >= 262144.0) {
+            float span = source.w > 0.0 ? 2.0 * source.w : (data[3*i+1].w > 0.0 ? -source.w : 2.0 * params.w);
+            sampleGrid(source.xyz, params.z, samplePoint, span, normal);
+        }
         vec3 tint;
         if (source.w < 0.0) {
-            tint = beamContribution(source, data[3*i+1], params, response, point, normal, ray, surfaceDistance);
+            tint = beamContribution(source, data[3*i+1], params, response, samplePoint, normal, ray, surfaceDistance);
         } else {
-            tint = contribution(source, params.x, params.z, response, point, normal, ray, surfaceDistance);
+            tint = contribution(source, params.x, params.z, response, samplePoint, normal, ray, surfaceDistance);
         }
         remaining *= 1.0 - tint;
     }

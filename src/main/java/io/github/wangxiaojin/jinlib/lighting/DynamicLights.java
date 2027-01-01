@@ -13,6 +13,19 @@ public final class DynamicLights {
 	public static final int MAX_LIGHTS = 16;
 	private final List<Light> lights = new ArrayList<>();
 	private int budget = MAX_LIGHTS;
+	private @Nullable PixelGrid grid;
+
+	/** 将网格应用于当前场景。传 null 恢复连续采样。 */
+	public void pixelGrid(@Nullable PixelGrid value) {
+		grid = value;
+	}
+
+	/** 给外部着色器写入器的逐帧快照。每盏灯占三个 vec4，空帧也通知后端清理。 */
+	public void submitFrame(Vec3 eye, double now, ToDoubleFunction<Vec3> exposure, FrameWriter writer) {
+		float[] frame = new float[MAX_LIGHTS * 12];
+		int count = pack(frame, eye, now, exposure);
+		writer.write(count, frame);
+	}
 
 	/** color 为 0xRRGGBB。level、volume 分别控制表面亮度和空气散射。 */
 	public record Profile(double radius, double level, double volume, double duration, int color, boolean flicker) {
@@ -138,7 +151,7 @@ public final class DynamicLights {
 		return count;
 	}
 
-	private static void write(float[] out, int i, Light light, Vec3 eye, double gain) {
+	private void write(float[] out, int i, Light light, Vec3 eye, double gain) {
 		Profile profile = light.profile;
 		Beam beam = light.beam;
 		out[i] = (float) (light.pos.x - eye.x);
@@ -154,6 +167,10 @@ public final class DynamicLights {
 		out[i + 9] = beam == null ? 0 : (float) (1 - beam.softness);
 		out[i + 10] = (float) profile.volume;
 		out[i + 11] = beam == null ? 0 : (float) beam.end;
+		if (grid != null) {
+			double span = beam == null ? 2 * profile.radius : beam.start > 0 ? beam.length : 2 * beam.end;
+			grid.encode(out, i, light.pos, eye, span, profile.volume);
+		}
 	}
 
 	private static double clamp(double value, double min, double max) {
@@ -162,5 +179,10 @@ public final class DynamicLights {
 
 	private static int channel(int bits) {
 		return Math.round((bits & 255) * 63f / 255);
+	}
+
+	@FunctionalInterface
+	public interface FrameWriter {
+		void write(int count, float[] frame);
 	}
 }
