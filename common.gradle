@@ -1,0 +1,26 @@
+group = 'io.github.wangxiaojin'
+version = file('../version.txt').text.trim()
+java.toolchain.languageVersion = JavaLanguageVersion.of(jdk)
+sourceSets.main.java.srcDir '../src/main/java'
+sourceSets.main.resources.srcDir '../src/main/resources'
+sourceSets.create('verification') {
+    java.srcDirs '../src/test/java', '../examples/java'
+    compileClasspath += sourceSets.main.output + sourceSets.main.compileClasspath
+    runtimeClasspath += sourceSets.main.runtimeClasspath
+}
+tasks.withType(JavaCompile).configureEach {
+    options.encoding = 'UTF-8'
+    options.compilerArgs.add('-proc:none')
+}
+tasks.named('jar', Jar) {
+    from('../LICENSE') { into 'META-INF' }
+    manifest.attributes('Automatic-Module-Name': 'io.github.wangxiaojin.jinlib',
+        'FMLModType': 'GAMELIBRARY', 'Implementation-Version': project.version)
+}
+def checks = tasks.register('verifyLibrary', JavaExec) {
+    dependsOn verificationClasses
+    classpath = sourceSets.verification.runtimeClasspath
+    mainClass = 'io.github.wangxiaojin.jinlib.lighting.LibraryChecks'
+    javaLauncher = javaToolchains.launcherFor(java.toolchain)
+}
+tasks.named('check') { dependsOn checks }

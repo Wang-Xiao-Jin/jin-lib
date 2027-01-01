@@ -1,0 +1,8 @@
+plugins {
+    id 'java-library'
+    id 'net.neoforged.moddev' version '2.0.149'
+}
+ext.jdk = 21
+apply from: '../common.gradle'
+
+neoForge { version = '21.1.268' }

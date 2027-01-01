@@ -1,0 +1,26 @@
+name: Build Jin Lib
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { port: forge-1.20.1, java: '17', gradle: '9.8.2' }
+          - { port: neoforge-1.21.1, java: '21', gradle: '9.2.1' }
+          - { port: neoforge-26.1.2, java: '25', gradle: '9.2.1' }
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: ${{ matrix.java }}
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: ${{ matrix.gradle }}
+      - run: gradle --no-daemon -p ${{ matrix.port }} build

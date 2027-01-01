@@ -1,0 +1,21 @@
+plugins {
+    id 'java-library'
+    id 'net.minecraftforge.gradle' version '[7.0,8)'
+    id 'net.minecraftforge.renamer' version '1.1.8+'
+}
+ext.jdk = 17
+apply from: '../common.gradle'
+
+minecraft { mappings channel: 'official', version: '1.20.1' }
+repositories {
+    minecraft.mavenizer(it)
+    maven fg.forgeMaven
+    maven fg.minecraftLibsMaven
+}
+dependencies {
+    implementation minecraft.dependency('net.minecraftforge:forge:1.20.1-47.4.29')
+}
+jar.archiveClassifier = 'dev'
+renamer.mappings.from minecraft.dependency.toSrgFile
+renamer.classes(tasks.named('jar', Jar)) { archiveClassifier = '' }
+assemble.dependsOn renameJar

@@ -1,0 +1,54 @@
+// Apply this script in a Minecraft project that includes the matching Jin Lib build.
+def target = gradle.includedBuild('jin-lib')
+def artifact = "jin-lib-${target.projectDir.name}"
+def libVersion = providers.fileContents(layout.projectDirectory.file(
+    new File(target.projectDir.parentFile, 'version.txt').absolutePath)).asText.get().trim()
+def stem = "${artifact}-${libVersion}"
+def production = new File(target.projectDir, "build/libs/${stem}.jar")
+def development = target.projectDir.name.startsWith('forge-') ?
+    new File(target.projectDir, "build/libs/${stem}-dev.jar") : production
+def assembleLibrary = target.task(':assemble')
+dependencies.add('implementation', files(development).builtBy(assembleLibrary))
+
+// ForgeGradle 7 needs named classes for development and SRG bytecode in the nested JAR.
+def nestedPath = "META-INF/jarjar/${production.name}"
+def descriptor = groovy.json.JsonOutput.toJson([jars: [[
+    identifier: [group: 'io.github.wangxiaojin', artifact: artifact],
+    version: [range: "[${libVersion},2.0.0)", artifactVersion: libVersion],
+    path: nestedPath, isObfuscated: false
+]]])
+def output = layout.buildDirectory.file('generated/jinlib/metadata.json')
+def metadata = tasks.register('jinLibMetadata') {
+    inputs.property('json', descriptor)
+    outputs.file(output)
+    doLast {
+        def file = output.get().asFile
+        file.parentFile.mkdirs()
+        file.setText(descriptor + '\n', 'UTF-8')
+    }
+}
+tasks.named('jar', Jar) {
+    dependsOn assembleLibrary, metadata
+    into('META-INF/jarjar') { from(production, output) }
+}
+def distributable = target.projectDir.name.startsWith('forge-') ?
+    tasks.named('renameJar').flatMap { it.output } : tasks.named('jar', Jar).flatMap { it.archiveFile }
+def verify = tasks.register('verifyJinLib') {
+    inputs.file(distributable)
+    inputs.file(production)
+    doLast {
+        new java.util.zip.ZipFile(distributable.get().asFile).withCloseable { zip ->
+            def entries = zip.entries().toList()
+            if (entries.count { it.name == 'META-INF/jarjar/metadata.json' } != 1 ||
+                    entries.any { it.name.startsWith('io/github/wangxiaojin/jinlib/') }) {
+                throw new GradleException('Expected one JarJar descriptor and no loose Jin Lib classes')
+            }
+            def json = zip.getInputStream(zip.getEntry('META-INF/jarjar/metadata.json')).getText('UTF-8').trim()
+            if (json != descriptor || entries.count { it.name == nestedPath } != 1 ||
+                    !Arrays.equals(zip.getInputStream(zip.getEntry(nestedPath)).bytes, production.bytes)) {
+                throw new GradleException("Invalid embedded library: ${nestedPath}")
+            }
+        }
+    }
+}
+tasks.named('check') { dependsOn verify }
